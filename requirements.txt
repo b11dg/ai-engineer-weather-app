@@ -10,3 +10,9 @@ langgraph
 # Module 4 GUI. Pinned to 6.9: Qt 6.10+ needs macOS 13+, 6.9 still runs on macOS 12.
 PyQt6>=6.9,<6.10
 PyQt6-Qt6>=6.9,<6.10
+# Module 7: local embeddings + LanceDB. 0.25.3 is the last release with
+# macOS Intel (x86_64) wheels; newer releases are source-only for that target.
+lancedb==0.25.3
+langchain-lancedb==0.1.0
+langchain-ollama
+langchain-text-splitters

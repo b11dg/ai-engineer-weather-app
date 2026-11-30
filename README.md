@@ -14,13 +14,15 @@ Homework for the AI Engineer course, organized by module.
 | 4 | Smart Inventory Agent: Function Calling with a mock warehouse, in a desktop GUI | [`module_4/`](module_4/README.md) |
 | 5 | Content Pipeline: two LangChain chains (title, then intro) joined with LCEL | [`module_5/`](module_5/README.md) |
 | 6 | Comment Moderator: a LangGraph state machine that routes a comment to a toxic, question or normal handler | [`module_6/`](module_6/README.md) |
+| 7 | Code Explorer: semantic search over local Python files with Ollama embeddings and LanceDB | [`module_7/`](module_7/README.md) |
 
-All modules use free OpenRouter models (`:free` suffix), so no credits are charged. All modules share one virtual environment, one `requirements.txt` and one `.env` in the repo root.
+Modules 1–6 use free OpenRouter models (`:free` suffix), so no credits are charged. Module 7 runs fully locally with Ollama and needs no API key. All modules share one virtual environment, one `requirements.txt` and one `.env` in the repo root.
 
 ## Setup
 
-- Python 3.8+
-- OpenRouter API key (get one at https://openrouter.ai)
+- Python 3.9+
+- OpenRouter API key for modules 1–6 (get one at https://openrouter.ai)
+- [Ollama](https://ollama.com) with the `bge-m3` model for module 7 (local, no API key)
 
 ```bash
 # 1. Clone the repository
@@ -38,6 +40,10 @@ pip install -r requirements.txt
 # 4. Configure API key
 cp .env.example .env
 # Edit .env and set MODEL_API_KEY to your OpenRouter API key
+
+# 5. Module 7 only: start Ollama (separate terminal) and pull the embedding model once
+ollama serve
+ollama pull bge-m3
 ```
 
 ---
@@ -94,6 +100,20 @@ A LangGraph state machine that moderates blog comments. `AgentState` is a `Typed
 python module_6/moderator_graph.py
 ```
 
+## Module 7: Code Explorer
+
+A local semantic search over a small Python codebase. The script reads the two files in `module_7/my_project/`, splits them with `RecursiveCharacterTextSplitter.from_language(Language.PYTHON)` and embeds every chunk locally with `OllamaEmbeddings(model="bge-m3")` (1024-dimensional vectors). The chunks are stored in a local LanceDB table at `module_7/.lancedb` with `{"source": "<filename>"}` metadata. An interactive `input()` loop asks what to find in the code, runs `similarity_search(query, k=2)` and prints the top-2 chunks with their source file. The database is rebuilt on every run and is ignored by Git.
+
+> Intel Mac note: the latest LanceDB releases no longer publish macOS x86_64 wheels, so the project pins `lancedb==0.25.3`, the last release that has one. No alternative database was needed.
+
+```bash
+ollama serve            # separate terminal
+ollama pull bge-m3      # once, ~1.2 GB
+python module_7/code_explorer.py
+```
+
+Details, the LanceDB workaround and a real session are in [`module_7/README.md`](module_7/README.md).
+
 ## Project Structure
 
 ```
@@ -116,12 +136,20 @@ python module_6/moderator_graph.py
 ├── module_6/
 │   ├── moderator_graph.py   # Module 6: LangGraph comment moderation graph
 │   └── README.md            # Module 6 description
+├── module_7/
+│   ├── code_explorer.py     # Module 7: local embeddings + LanceDB semantic code search
+│   ├── my_project/          # two Python files used as the search corpus
+│   │   ├── arena.py
+│   │   └── moderator_graph.py
+│   └── README.md            # Module 7 description
 ├── requirements.txt    # Python dependencies (shared)
 ├── .env.example        # Environment variables template
 ├── .env                # Your API key (not committed)
 ├── .gitignore          # Git ignore rules
 └── venv/               # Virtual environment (not committed)
 ```
+
+`module_7/.lancedb/` is created on the first run and is ignored by Git.
 
 ## Dependencies
 
@@ -133,6 +161,11 @@ python module_6/moderator_graph.py
 - `langchain-openai` - `ChatOpenAI` chat model, used with OpenRouter in modules 5 and 6
 - `langgraph` - state graph with conditional edges for the comment moderator in module 6
 - `PyQt6` - cross-platform GUI for module 4 (pinned to 6.9, the last Qt line that runs on macOS 12)
+- `lancedb` - local vector database for module 7 (pinned to 0.25.3, the last release with macOS Intel x86_64 wheels)
+- `langchain-lancedb` - LangChain connector for LanceDB (pinned to 0.1.0)
+- `langchain-ollama` - local embeddings through Ollama (`bge-m3`) for module 7
+- `langchain-text-splitters` - Python-aware recursive text splitter for module 7
+- `Ollama` (external runtime, not a pip package) - serves the `bge-m3` embedding model locally for module 7; the model is about 1.2 GB and is stored in `~/.ollama/models`
 
 ## License
 

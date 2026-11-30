@@ -13,3 +13,4 @@ ENV/
 .DS_Store
 .vscode/
 module_3/data.json
+.lancedb/
