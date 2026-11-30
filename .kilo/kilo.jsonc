@@ -1,0 +1,15 @@
+{
+  "$schema": "https://app.kilo.ai/config.json",
+  "indexing": {
+    "provider": "ollama",
+    "model": "bge-m3",
+    "dimension": 1024,
+    "enabled": true,
+    "fileExtensions": [
+      ".md",
+      ".py"
+    ],
+    "searchMaxResults": 20,
+    "embeddingBatchSize": 32
+  }
+}
