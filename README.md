@@ -15,14 +15,15 @@ Homework for the AI Engineer course, organized by module.
 | 5 | Content Pipeline: two LangChain chains (title, then intro) joined with LCEL | [`module_5/`](module_5/README.md) |
 | 6 | Comment Moderator: a LangGraph state machine that routes a comment to a toxic, question or normal handler | [`module_6/`](module_6/README.md) |
 | 7 | Code Explorer: semantic search over local Python files with Ollama embeddings and LanceDB | [`module_7/`](module_7/README.md) |
+| 8 | Router Support RAG Bot: answers FAQ questions with local Ollama embeddings, LanceDB and a strict prompt | [`module_8/`](module_8/README.md) |
 
-Modules 1–6 use free OpenRouter models (`:free` suffix), so no credits are charged. Module 7 runs fully locally with Ollama and needs no API key. All modules share one virtual environment, one `requirements.txt` and one `.env` in the repo root.
+Modules 1–6 use free OpenRouter models (`:free` suffix), so no credits are charged. Module 7 runs fully locally with Ollama and needs no API key. Module 8 combines local `bge-m3` embeddings in Ollama with a free OpenRouter model for answers, so it needs both. All modules share one virtual environment, one `requirements.txt` and one `.env` in the repo root.
 
 ## Setup
 
 - Python 3.9+
-- OpenRouter API key for modules 1–6 (get one at https://openrouter.ai)
-- [Ollama](https://ollama.com) with the `bge-m3` model for module 7 (local, no API key)
+- OpenRouter API key for modules 1–6 and 8 (get one at https://openrouter.ai)
+- [Ollama](https://ollama.com) with the `bge-m3` model for modules 7 and 8 (local, no API key)
 
 ```bash
 # 1. Clone the repository
@@ -41,7 +42,7 @@ pip install -r requirements.txt
 cp .env.example .env
 # Edit .env and set MODEL_API_KEY to your OpenRouter API key
 
-# 5. Module 7 only: start Ollama (separate terminal) and pull the embedding model once
+# 5. Modules 7–8 only: start Ollama (separate terminal) and pull the embedding model once
 ollama serve
 ollama pull bge-m3
 ```
@@ -114,6 +115,18 @@ python module_7/code_explorer.py
 
 Details, the LanceDB workaround and a real session are in [`module_7/README.md`](module_7/README.md).
 
+## Module 8: Router Support RAG Bot
+
+A retrieval-augmented chatbot that answers only from a local router FAQ. `faq_router.txt` is split into section-aware chunks, embedded locally with `OllamaEmbeddings(model="bge-m3")` and stored in a LanceDB table at `module_8/.lancedb`. An LCEL chain (`Retriever -> Prompt -> LLM -> StrOutputParser`) sends the top-4 chunks and the question to NVIDIA Nemotron 3.5 Super VL (free tier, `nvidia/nemotron-3.5-super-vl:free`) through OpenRouter. A strict System Prompt allows facts from the retrieved context only; anything off-topic gets exactly `Вибачте, я можу допомогти лише з налаштуванням роутера.` An interactive `while True` loop keeps the dialogue going. The database is rebuilt on every run and is ignored by Git.
+
+```bash
+ollama serve            # separate terminal
+ollama pull bge-m3      # once, ~1.2 GB
+python module_8/rag_router_bot.py
+```
+
+Details, the section-based chunking and the three test queries are in [`module_8/README.md`](module_8/README.md).
+
 ## Project Structure
 
 ```
@@ -142,6 +155,10 @@ Details, the LanceDB workaround and a real session are in [`module_7/README.md`]
 │   │   ├── arena.py
 │   │   └── moderator_graph.py
 │   └── README.md            # Module 7 description
+├── module_8/
+│   ├── rag_router_bot.py    # Module 8: LCEL RAG bot over the router FAQ
+│   ├── faq_router.txt       # router FAQ used as the knowledge base
+│   └── README.md            # Module 8 description
 ├── requirements.txt    # Python dependencies (shared)
 ├── .env.example        # Environment variables template
 ├── .env                # Your API key (not committed)
@@ -149,7 +166,7 @@ Details, the LanceDB workaround and a real session are in [`module_7/README.md`]
 └── venv/               # Virtual environment (not committed)
 ```
 
-`module_7/.lancedb/` is created on the first run and is ignored by Git.
+`module_7/.lancedb/` and `module_8/.lancedb/` are created on the first run and are ignored by Git.
 
 ## Dependencies
 
@@ -157,15 +174,15 @@ Details, the LanceDB workaround and a real session are in [`module_7/README.md`]
 - `python-dotenv` - Load environment variables from .env file
 - `openai` - OpenAI-compatible client, used with OpenRouter in modules 3 and 4
 - `pydantic` - data models; module 4 builds the tool's JSON Schema from one and validates tool arguments
-- `langchain-core` - prompts, output parser and `RunnablePassthrough` for the LCEL pipeline in module 5
-- `langchain-openai` - `ChatOpenAI` chat model, used with OpenRouter in modules 5 and 6
+- `langchain-core` - prompts, output parser and LCEL runnables for modules 5 and 8
+- `langchain-openai` - `ChatOpenAI` chat model, used with OpenRouter in modules 5, 6 and 8
 - `langgraph` - state graph with conditional edges for the comment moderator in module 6
 - `PyQt6` - cross-platform GUI for module 4 (pinned to 6.9, the last Qt line that runs on macOS 12)
-- `lancedb` - local vector database for module 7 (pinned to 0.25.3, the last release with macOS Intel x86_64 wheels)
-- `langchain-lancedb` - LangChain connector for LanceDB (pinned to 0.1.0)
-- `langchain-ollama` - local embeddings through Ollama (`bge-m3`) for module 7
-- `langchain-text-splitters` - Python-aware recursive text splitter for module 7
-- `Ollama` (external runtime, not a pip package) - serves the `bge-m3` embedding model locally for module 7; the model is about 1.2 GB and is stored in `~/.ollama/models`
+- `lancedb` - local vector database for modules 7 and 8 (pinned to 0.25.3, the last release with macOS Intel x86_64 wheels)
+- `langchain-lancedb` - LangChain connector for LanceDB in modules 7 and 8 (pinned to 0.1.0)
+- `langchain-ollama` - local embeddings through Ollama (`bge-m3`) for modules 7 and 8
+- `langchain-text-splitters` - recursive text splitter for modules 7 (Python-aware) and 8 (section-aware FAQ chunks)
+- `Ollama` (external runtime, not a pip package) - serves the `bge-m3` embedding model locally for modules 7 and 8; the model is about 1.2 GB and is stored in `~/.ollama/models`
 
 ## License
 
