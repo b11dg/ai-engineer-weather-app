@@ -1,0 +1,11 @@
+# Module 9 runs on Python 3.12: flashrank needs onnxruntime, and there is
+# no onnxruntime wheel for Python 3.15 on macOS Intel.
+python-dotenv
+langchain-core
+langchain-openai
+langchain-ollama
+langchain-classic
+langchain-community
+langchain-lancedb==0.1.0
+lancedb==0.25.3
+flashrank==0.2.10

@@ -16,14 +16,15 @@ Homework for the AI Engineer course, organized by module.
 | 6 | Comment Moderator: a LangGraph state machine that routes a comment to a toxic, question or normal handler | [`module_6/`](module_6/README.md) |
 | 7 | Code Explorer: semantic search over local Python files with Ollama embeddings and LanceDB | [`module_7/`](module_7/README.md) |
 | 8 | Router Support RAG Bot: answers FAQ questions with local Ollama embeddings, LanceDB and a strict prompt | [`module_8/`](module_8/README.md) |
+| 9 | Advanced RAG: step-back query rewriting plus local Flashrank reranking over Apple history facts in LanceDB | [`module_9/`](module_9/README.md) |
 
-Modules 1–6 use free OpenRouter models (`:free` suffix), so no credits are charged. Module 7 runs fully locally with Ollama and needs no API key. Module 8 combines local `bge-m3` embeddings in Ollama with a free OpenRouter model for answers, so it needs both. All modules share one virtual environment, one `requirements.txt` and one `.env` in the repo root.
+Modules 1–6, 8 and 9 use free OpenRouter models (`:free` suffix), so no credits are charged. Module 7 runs fully locally with Ollama and needs no API key. Modules 8 and 9 combine local `bge-m3` embeddings in Ollama with a free OpenRouter model, so they need both. All modules share one `.env` in the repo root; modules 1–8 use the root `venv` and `requirements.txt`, while module 9 has its own Python 3.12 venv (`module_9/venv`) and `module_9/requirements.txt` because Flashrank needs `onnxruntime`.
 
 ## Setup
 
-- Python 3.9+
-- OpenRouter API key for modules 1–6 and 8 (get one at https://openrouter.ai)
-- [Ollama](https://ollama.com) with the `bge-m3` model for modules 7 and 8 (local, no API key)
+- Python 3.9+ for modules 1–8; Python 3.12 for module 9 (Flashrank/`onnxruntime`)
+- OpenRouter API key for modules 1–6, 8 and 9 (get one at https://openrouter.ai)
+- [Ollama](https://ollama.com) with the `bge-m3` model for modules 7–9 (local, no API key)
 
 ```bash
 # 1. Clone the repository
@@ -42,9 +43,13 @@ pip install -r requirements.txt
 cp .env.example .env
 # Edit .env and set MODEL_API_KEY to your OpenRouter API key
 
-# 5. Modules 7–8 only: start Ollama (separate terminal) and pull the embedding model once
+# 5. Modules 7–9 only: start Ollama (separate terminal) and pull the embedding model once
 ollama serve
 ollama pull bge-m3
+
+# 6. Module 9 only: separate Python 3.12 venv for Flashrank/onnxruntime
+python3.12 -m venv module_9/venv
+module_9/venv/bin/pip install -r module_9/requirements.txt
 ```
 
 ---
@@ -127,6 +132,33 @@ python module_8/rag_router_bot.py
 
 Details, the section-based chunking and the three test queries are in [`module_8/README.md`](module_8/README.md).
 
+## Module 9: Advanced RAG with Step-Back Rewriting and Reranking
+
+A retrieval-augmented pipeline over 15 short facts about Apple's history. The user question first goes through a custom LCEL chain (`prompt | llm | StrOutputParser`) that rewrites it into an encyclopedia-style search query. The rewritten query goes to a `ContextualCompressionRetriever`: LanceDB returns the top 10 candidates, and `FlashrankRerank` keeps the 3 most relevant. A final LLM answers only from that context; the default test question is «Коли вони випустили свій перший комп'ютер?».
+
+The reranker runs locally and needs no API key, but `flashrank` depends on `onnxruntime`, which has no wheel for Python 3.15 on macOS Intel. Module 9 therefore uses a separate Python 3.12 venv. In environments without Flashrank the script falls back to a free LLM reranker, but the primary path is `FlashrankRerank` with `ms-marco-MiniLM-L-12-v2`.
+
+```bash
+ollama serve            # separate terminal
+ollama pull bge-m3      # once, ~1.2 GB
+python3.12 -m venv module_9/venv
+module_9/venv/bin/pip install -r module_9/requirements.txt
+
+module_9/venv/bin/python module_9/pro_rag.py
+module_9/venv/bin/python module_9/pro_rag.py --query "Коли Apple представила iPhone?"
+module_9/venv/bin/python module_9/pro_rag.py --interactive
+```
+
+Example output:
+
+```text
+ПЕРЕПИСАНИЙ ЗАПИТ: Коли компанія Apple випустила свій перший комп'ютер?
+1. Першим продуктом Apple став Apple I ... випущений у 1976 році ...
+ВІДПОВІДЬ: Першим комп'ютером компанії став Apple I, який випустили у 1976 році.
+```
+
+Details, the step-back prompt, the reranker model choice and the full run are in [`module_9/README.md`](module_9/README.md).
+
 ## Project Structure
 
 ```
@@ -159,14 +191,18 @@ Details, the section-based chunking and the three test queries are in [`module_8
 │   ├── rag_router_bot.py    # Module 8: LCEL RAG bot over the router FAQ
 │   ├── faq_router.txt       # router FAQ used as the knowledge base
 │   └── README.md            # Module 8 description
-├── requirements.txt    # Python dependencies (shared)
+├── module_9/
+│   ├── pro_rag.py           # Module 9: step-back rewriting + Flashrank reranking
+│   ├── requirements.txt     # Module 9 Python 3.12 dependencies
+│   └── README.md            # Module 9 description
+├── requirements.txt    # Python dependencies for modules 1–8 (shared)
 ├── .env.example        # Environment variables template
 ├── .env                # Your API key (not committed)
 ├── .gitignore          # Git ignore rules
-└── venv/               # Virtual environment (not committed)
+└── venv/               # Virtual environment for modules 1–8 (not committed)
 ```
 
-`module_7/.lancedb/` and `module_8/.lancedb/` are created on the first run and are ignored by Git.
+`module_7/.lancedb/`, `module_8/.lancedb/` and `module_9/.lancedb/` are created on the first run and are ignored by Git. `module_9/venv/` is the Python 3.12 environment for module 9 and is ignored by Git too.
 
 ## Dependencies
 
@@ -174,15 +210,19 @@ Details, the section-based chunking and the three test queries are in [`module_8
 - `python-dotenv` - Load environment variables from .env file
 - `openai` - OpenAI-compatible client, used with OpenRouter in modules 3 and 4
 - `pydantic` - data models; module 4 builds the tool's JSON Schema from one and validates tool arguments
-- `langchain-core` - prompts, output parser and LCEL runnables for modules 5 and 8
-- `langchain-openai` - `ChatOpenAI` chat model, used with OpenRouter in modules 5, 6 and 8
+- `langchain-core` - prompts, output parser and LCEL runnables for modules 5, 8 and 9
+- `langchain-openai` - `ChatOpenAI` chat model, used with OpenRouter in modules 5, 6, 8 and 9
 - `langgraph` - state graph with conditional edges for the comment moderator in module 6
 - `PyQt6` - cross-platform GUI for module 4 (pinned to 6.9, the last Qt line that runs on macOS 12)
-- `lancedb` - local vector database for modules 7 and 8 (pinned to 0.25.3, the last release with macOS Intel x86_64 wheels)
-- `langchain-lancedb` - LangChain connector for LanceDB in modules 7 and 8 (pinned to 0.1.0)
-- `langchain-ollama` - local embeddings through Ollama (`bge-m3`) for modules 7 and 8
+- `lancedb` - local vector database for modules 7–9 (pinned to 0.25.3, the last release with macOS Intel x86_64 wheels)
+- `langchain-lancedb` - LangChain connector for LanceDB in modules 7–9 (pinned to 0.1.0)
+- `langchain-ollama` - local embeddings through Ollama (`bge-m3`) for modules 7–9
 - `langchain-text-splitters` - recursive text splitter for modules 7 (Python-aware) and 8 (section-aware FAQ chunks)
-- `Ollama` (external runtime, not a pip package) - serves the `bge-m3` embedding model locally for modules 7 and 8; the model is about 1.2 GB and is stored in `~/.ollama/models`
+- `langchain-classic` - `ContextualCompressionRetriever` for module 9
+- `langchain-community` - `FlashrankRerank` wrapper for module 9 (installed in `module_9/venv`)
+- `flashrank` - local cross-encoder reranker for module 9 (installed in `module_9/venv`)
+- `onnxruntime` - inference runtime used by Flashrank; the Python 3.12 macOS Intel wheel is installed as its dependency in `module_9/venv`
+- `Ollama` (external runtime, not a pip package) - serves the `bge-m3` embedding model locally for modules 7–9; the model is about 1.2 GB and is stored in `~/.ollama/models`
 
 ## License
 

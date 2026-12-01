@@ -16,3 +16,7 @@ lancedb==0.25.3
 langchain-lancedb==0.1.0
 langchain-ollama
 langchain-text-splitters
+# Module 9: advanced RAG. It has a dedicated Python 3.12 venv for
+# FlashrankRerank (see module_9/requirements.txt). langchain-classic is
+# kept here for the fallback path in the root venv.
+langchain-classic
