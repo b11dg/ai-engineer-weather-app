@@ -20,3 +20,7 @@ langchain-text-splitters
 # FlashrankRerank (see module_9/requirements.txt). langchain-classic is
 # kept here for the fallback path in the root venv.
 langchain-classic
+# Module 10: ReAct research agent with a Wikipedia search tool.
+# `create_agent` is the new home of LangGraph's `create_react_agent`.
+langchain
+wikipedia
