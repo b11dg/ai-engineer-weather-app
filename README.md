@@ -17,13 +17,14 @@ Homework for the AI Engineer course, organized by module.
 | 7 | Code Explorer: semantic search over local Python files with Ollama embeddings and LanceDB | [`module_7/`](module_7/README.md) |
 | 8 | Router Support RAG Bot: answers FAQ questions with local Ollama embeddings, LanceDB and a strict prompt | [`module_8/`](module_8/README.md) |
 | 9 | Advanced RAG: step-back query rewriting plus local Flashrank reranking over Apple history facts in LanceDB | [`module_9/`](module_9/README.md) |
+| 10 | Research Agent: a ReAct agent that searches Wikipedia, writes a requested text and saves it to a file | [`module_10/`](module_10/README.md) |
 
-Modules 1–6, 8 and 9 use free OpenRouter models (`:free` suffix), so no credits are charged. Module 7 runs fully locally with Ollama and needs no API key. Modules 8 and 9 combine local `bge-m3` embeddings in Ollama with a free OpenRouter model, so they need both. All modules share one `.env` in the repo root; modules 1–8 use the root `venv` and `requirements.txt`, while module 9 has its own Python 3.12 venv (`module_9/venv`) and `module_9/requirements.txt` because Flashrank needs `onnxruntime`.
+Modules 1–6 and 8–10 use free OpenRouter models (`:free` suffix), so no credits are charged. Module 7 runs fully locally with Ollama and needs no API key. Modules 8 and 9 combine local `bge-m3` embeddings in Ollama with a free OpenRouter model, so they need both. All modules share one `.env` in the repo root; modules 1–8 and 10 use the root `venv` and `requirements.txt`, while module 9 has its own Python 3.12 venv (`module_9/venv`) and `module_9/requirements.txt` because Flashrank needs `onnxruntime`.
 
 ## Setup
 
-- Python 3.9+ for modules 1–8; Python 3.12 for module 9 (Flashrank/`onnxruntime`)
-- OpenRouter API key for modules 1–6, 8 and 9 (get one at https://openrouter.ai)
+- Python 3.9+ for modules 1–8; Python 3.11+ for module 10; Python 3.12 for module 9 (Flashrank/`onnxruntime`)
+- OpenRouter API key for modules 1–6 and 8–10 (get one at https://openrouter.ai)
 - [Ollama](https://ollama.com) with the `bge-m3` model for modules 7–9 (local, no API key)
 
 ```bash
@@ -159,6 +160,24 @@ Example output:
 
 Details, the step-back prompt, the reranker model choice and the full run are in [`module_9/README.md`](module_9/README.md).
 
+## Module 10: Research Agent
+
+An autonomous ReAct agent that takes a task from the terminal: what to find on Wikipedia, how much text to write and which file to save it to. `search_wikipedia` returns a short article summary via the `wikipedia` library, and `save_to_file` writes the text into `module_10/` and returns `"Успішно збережено"`. The agent is built with `langchain.agents.create_agent` — the new home of LangGraph's `create_react_agent` — on NVIDIA Nemotron 3 Ultra 550B A55B (free tier, `nvidia/nemotron-3-ultra-550b-a55b:free`) through OpenRouter. The script prints every Thought, Action, Action Input and Observation, then reports which files were created or updated. A guardrail stops the run after 5 Wikipedia searches with `"Не удалось найти такую информацию."`; the limit is the `MAX_SEARCH_ATTEMPTS` constant.
+
+```bash
+source venv/bin/activate
+pip install -r requirements.txt
+python module_10/research_agent.py
+```
+
+Example task:
+
+```text
+Найди в Википедии информацию о компании SpaceX. Напиши 2 абзаца и сохрани в файл spacex_report.txt
+```
+
+Details (in Russian) are in [`module_10/README.md`](module_10/README.md).
+
 ## Project Structure
 
 ```
@@ -195,11 +214,14 @@ Details, the step-back prompt, the reranker model choice and the full run are in
 │   ├── pro_rag.py           # Module 9: step-back rewriting + Flashrank reranking
 │   ├── requirements.txt     # Module 9 Python 3.12 dependencies
 │   └── README.md            # Module 9 description
-├── requirements.txt    # Python dependencies for modules 1–8 (shared)
+├── module_10/
+│   ├── research_agent.py    # Module 10: ReAct agent over Wikipedia + file saving
+│   └── README.md            # Module 10 description
+├── requirements.txt    # Python dependencies for modules 1–8 and 10 (shared)
 ├── .env.example        # Environment variables template
 ├── .env                # Your API key (not committed)
 ├── .gitignore          # Git ignore rules
-└── venv/               # Virtual environment for modules 1–8 (not committed)
+└── venv/               # Virtual environment for modules 1–8 and 10 (not committed)
 ```
 
 `module_7/.lancedb/`, `module_8/.lancedb/` and `module_9/.lancedb/` are created on the first run and are ignored by Git. `module_9/venv/` is the Python 3.12 environment for module 9 and is ignored by Git too.
@@ -210,9 +232,11 @@ Details, the step-back prompt, the reranker model choice and the full run are in
 - `python-dotenv` - Load environment variables from .env file
 - `openai` - OpenAI-compatible client, used with OpenRouter in modules 3 and 4
 - `pydantic` - data models; module 4 builds the tool's JSON Schema from one and validates tool arguments
-- `langchain-core` - prompts, output parser and LCEL runnables for modules 5, 8 and 9
-- `langchain-openai` - `ChatOpenAI` chat model, used with OpenRouter in modules 5, 6, 8 and 9
-- `langgraph` - state graph with conditional edges for the comment moderator in module 6
+- `langchain-core` - prompts, output parser and LCEL runnables for modules 5, 8, 9 and 10
+- `langchain-openai` - `ChatOpenAI` chat model, used with OpenRouter in modules 5, 6, 8, 9 and 10
+- `langchain` - `create_agent` for the ReAct agent in module 10 (the supported successor of LangGraph's `create_react_agent`)
+- `langgraph` - state graph with conditional edges for the comment moderator in module 6; also the graph runtime under `create_agent` in module 10
+- `wikipedia` - Wikipedia search and summary client for module 10
 - `PyQt6` - cross-platform GUI for module 4 (pinned to 6.9, the last Qt line that runs on macOS 12)
 - `lancedb` - local vector database for modules 7–9 (pinned to 0.25.3, the last release with macOS Intel x86_64 wheels)
 - `langchain-lancedb` - LangChain connector for LanceDB in modules 7–9 (pinned to 0.1.0)
