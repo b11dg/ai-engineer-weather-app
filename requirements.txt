@@ -7,6 +7,7 @@ langchain-core
 langchain-openai
 # Module 6: LangGraph moderation graph
 langgraph
+# Module 11: supervisor multi-agent graph (reuses langgraph + langchain-openai).
 # Module 4 GUI. Pinned to 6.9: Qt 6.10+ needs macOS 13+, 6.9 still runs on macOS 12.
 PyQt6>=6.9,<6.10
 PyQt6-Qt6>=6.9,<6.10
