@@ -18,13 +18,14 @@ Homework for the AI Engineer course, organized by module.
 | 8 | Router Support RAG Bot: answers FAQ questions with local Ollama embeddings, LanceDB and a strict prompt | [`module_8/`](module_8/README.md) |
 | 9 | Advanced RAG: step-back query rewriting plus local Flashrank reranking over Apple history facts in LanceDB | [`module_9/`](module_9/README.md) |
 | 10 | Research Agent: a ReAct agent that searches Wikipedia, writes a requested text and saves it to a file | [`module_10/`](module_10/README.md) |
+| 11 | Startup Team: a LangGraph supervisor that routes a business idea through an Architect and a Coder | [`module_11/`](module_11/README.md) |
 
-Modules 1–6 and 8–10 use free OpenRouter models (`:free` suffix), so no credits are charged. Module 7 runs fully locally with Ollama and needs no API key. Modules 8 and 9 combine local `bge-m3` embeddings in Ollama with a free OpenRouter model, so they need both. All modules share one `.env` in the repo root; modules 1–8 and 10 use the root `venv` and `requirements.txt`, while module 9 has its own Python 3.12 venv (`module_9/venv`) and `module_9/requirements.txt` because Flashrank needs `onnxruntime`.
+Modules 1–6 and 8–11 use free OpenRouter models (`:free` suffix), so no credits are charged. Module 7 runs fully locally with Ollama and needs no API key. Modules 8 and 9 combine local `bge-m3` embeddings in Ollama with a free OpenRouter model, so they need both. All modules share one `.env` in the repo root; modules 1–8, 10 and 11 use the root `venv` and `requirements.txt`, while module 9 has its own Python 3.12 venv (`module_9/venv`) and `module_9/requirements.txt` because Flashrank needs `onnxruntime`.
 
 ## Setup
 
-- Python 3.9+ for modules 1–8; Python 3.11+ for module 10; Python 3.12 for module 9 (Flashrank/`onnxruntime`)
-- OpenRouter API key for modules 1–6 and 8–10 (get one at https://openrouter.ai)
+- Python 3.9+ for modules 1–8; Python 3.11+ for modules 10 and 11; Python 3.12 for module 9 (Flashrank/`onnxruntime`)
+- OpenRouter API key for modules 1–6 and 8–11 (get one at https://openrouter.ai)
 - [Ollama](https://ollama.com) with the `bge-m3` model for modules 7–9 (local, no API key)
 
 ```bash
@@ -178,6 +179,20 @@ Example task:
 
 Details (in Russian) are in [`module_10/README.md`](module_10/README.md).
 
+## Module 11: Startup Team
+
+A multi-agent LangGraph system with three LLM roles. At startup the script asks the user what to build (a game, a program or another idea), and that answer becomes the shared goal. The **Architect** reads that goal and writes a technical plan (classes, functions, data structures, logic, error handling) without any code. The **Coder** writes Python code strictly from that plan. The **Supervisor** is an LLM manager called after each worker; it picks the next role from `Architect -> Coder -> FINISH` using structured output (`Literal["Architect", "Coder", "FINISH"]`). All roles share one `StateGraph`: `START -> supervisor`, a conditional edge to `architect` or `coder`, and both workers route back to `supervisor`. Deterministic fallbacks keep the order correct, and `MAX_WORKER_TURNS = 6` stops runaway loops. The script prints every role's output, the full message history and the final code. The model is NVIDIA Nemotron 3 Ultra 550B A55B (free tier, `nvidia/nemotron-3-ultra-550b-a55b:free`) through OpenRouter.
+
+```bash
+source venv/bin/activate
+pip install -r requirements.txt
+python module_11/startup_team.py
+# non-interactive alternative: pass the idea as an argument
+python module_11/startup_team.py "Я хочу консольну гру 'Хрестики-нулики' на Python."
+```
+
+Details and a real test run (in Russian) are in [`module_11/README.md`](module_11/README.md).
+
 ## Project Structure
 
 ```
@@ -217,11 +232,14 @@ Details (in Russian) are in [`module_10/README.md`](module_10/README.md).
 ├── module_10/
 │   ├── research_agent.py    # Module 10: ReAct agent over Wikipedia + file saving
 │   └── README.md            # Module 10 description
-├── requirements.txt    # Python dependencies for modules 1–8 and 10 (shared)
+├── module_11/
+│   ├── startup_team.py      # Module 11: supervisor routing Architect -> Coder -> FINISH
+│   └── README.md            # Module 11 description
+├── requirements.txt    # Python dependencies for modules 1–8, 10 and 11 (shared)
 ├── .env.example        # Environment variables template
 ├── .env                # Your API key (not committed)
 ├── .gitignore          # Git ignore rules
-└── venv/               # Virtual environment for modules 1–8 and 10 (not committed)
+└── venv/               # Virtual environment for modules 1–8, 10 and 11 (not committed)
 ```
 
 `module_7/.lancedb/`, `module_8/.lancedb/` and `module_9/.lancedb/` are created on the first run and are ignored by Git. `module_9/venv/` is the Python 3.12 environment for module 9 and is ignored by Git too.
@@ -232,10 +250,10 @@ Details (in Russian) are in [`module_10/README.md`](module_10/README.md).
 - `python-dotenv` - Load environment variables from .env file
 - `openai` - OpenAI-compatible client, used with OpenRouter in modules 3 and 4
 - `pydantic` - data models; module 4 builds the tool's JSON Schema from one and validates tool arguments
-- `langchain-core` - prompts, output parser and LCEL runnables for modules 5, 8, 9 and 10
-- `langchain-openai` - `ChatOpenAI` chat model, used with OpenRouter in modules 5, 6, 8, 9 and 10
+- `langchain-core` - prompts, output parser and LCEL runnables for modules 5, 8, 9, 10 and 11
+- `langchain-openai` - `ChatOpenAI` chat model, used with OpenRouter in modules 5, 6, 8, 9, 10 and 11
 - `langchain` - `create_agent` for the ReAct agent in module 10 (the supported successor of LangGraph's `create_react_agent`)
-- `langgraph` - state graph with conditional edges for the comment moderator in module 6; also the graph runtime under `create_agent` in module 10
+- `langgraph` - state graph with conditional edges for the comment moderator in module 6 and the supervisor/worker team in module 11; also the graph runtime under `create_agent` in module 10
 - `wikipedia` - Wikipedia search and summary client for module 10
 - `PyQt6` - cross-platform GUI for module 4 (pinned to 6.9, the last Qt line that runs on macOS 12)
 - `lancedb` - local vector database for modules 7–9 (pinned to 0.25.3, the last release with macOS Intel x86_64 wheels)
