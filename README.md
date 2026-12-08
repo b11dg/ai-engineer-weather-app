@@ -19,14 +19,15 @@ Homework for the AI Engineer course, organized by module.
 | 9 | Advanced RAG: step-back query rewriting plus local Flashrank reranking over Apple history facts in LanceDB | [`module_9/`](module_9/README.md) |
 | 10 | Research Agent: a ReAct agent that searches Wikipedia, writes a requested text and saves it to a file | [`module_10/`](module_10/README.md) |
 | 11 | Startup Team: a LangGraph supervisor that routes a business idea through an Architect and a Coder | [`module_11/`](module_11/README.md) |
+| 12 | Offline Confidential RAG: a private text file answered by local `bge-m3` embeddings and a local `llama3.2` in Ollama | [`module_12/`](module_12/README.md) |
 
-Modules 1–6 and 8–11 use free OpenRouter models (`:free` suffix), so no credits are charged. Module 7 runs fully locally with Ollama and needs no API key. Modules 8 and 9 combine local `bge-m3` embeddings in Ollama with a free OpenRouter model, so they need both. All modules share one `.env` in the repo root; modules 1–8, 10 and 11 use the root `venv` and `requirements.txt`, while module 9 has its own Python 3.12 venv (`module_9/venv`) and `module_9/requirements.txt` because Flashrank needs `onnxruntime`.
+Modules 1–6 and 8–11 use free OpenRouter models (`:free` suffix), so no credits are charged. Modules 7 and 12 run fully locally with Ollama and need no API key. Modules 8 and 9 combine local `bge-m3` embeddings in Ollama with a free OpenRouter model, so they need both. All modules share one `.env` in the repo root; modules 1–8, 10–12 use the root `venv` and `requirements.txt`, while module 9 has its own Python 3.12 venv (`module_9/venv`) and `module_9/requirements.txt` because Flashrank needs `onnxruntime`.
 
 ## Setup
 
-- Python 3.9+ for modules 1–8; Python 3.11+ for modules 10 and 11; Python 3.12 for module 9 (Flashrank/`onnxruntime`)
+- Python 3.9+ for modules 1–8; Python 3.11+ for modules 10–12; Python 3.12 for module 9 (Flashrank/`onnxruntime`)
 - OpenRouter API key for modules 1–6 and 8–11 (get one at https://openrouter.ai)
-- [Ollama](https://ollama.com) with the `bge-m3` model for modules 7–9 (local, no API key)
+- [Ollama](https://ollama.com) with the `bge-m3` model for modules 7–9 and 12, and the `llama3.2` chat model for module 12 (local, no API key)
 
 ```bash
 # 1. Clone the repository
@@ -45,9 +46,10 @@ pip install -r requirements.txt
 cp .env.example .env
 # Edit .env and set MODEL_API_KEY to your OpenRouter API key
 
-# 5. Modules 7–9 only: start Ollama (separate terminal) and pull the embedding model once
+# 5. Modules 7–9 and 12: start Ollama (separate terminal) and pull the models once
 ollama serve
-ollama pull bge-m3
+ollama pull bge-m3            # embeddings for modules 7–9 and 12
+ollama pull llama3.2          # local chat model for module 12, ~2.0 GB
 
 # 6. Module 9 only: separate Python 3.12 venv for Flashrank/onnxruntime
 python3.12 -m venv module_9/venv
@@ -193,6 +195,26 @@ python module_11/startup_team.py "Я хочу консольну гру 'Хре�
 
 Details and a real test run (in Russian) are in [`module_11/README.md`](module_11/README.md).
 
+## Module 12: Offline Confidential RAG
+
+A fully local RAG chatbot over a private file. `module_12/private_data.txt` is a fictional confidential financial report for a made-up company. The script splits it into chunks, embeds them locally with `OllamaEmbeddings(model="bge-m3")` and stores them in a LanceDB table at `module_12/.lancedb`. A classic LCEL chain (`Retriever -> Prompt -> ChatOllama -> StrOutputParser`) sends the top-3 chunks and the question to a local `llama3.2` model in Ollama, which answers only from that context. An interactive `while True` loop keeps the dialogue going. No API key and no internet are needed once the models are pulled.
+
+```bash
+ollama serve              # separate terminal
+ollama pull bge-m3        # once, ~1.2 GB
+ollama pull llama3.2    # once, ~2.0 GB
+python module_12/offline_rag.py
+```
+
+Example questions:
+
+```text
+Ваше запитання: Який чистий прибуток компанії за 2025 рік?
+Ваше запитання: З яким фондом і на яких умовах ведуться інвестиційні переговори?
+```
+
+Details, the prompt and a real test run (in Russian) are in [`module_12/README.md`](module_12/README.md).
+
 ## Project Structure
 
 ```
@@ -235,14 +257,18 @@ Details and a real test run (in Russian) are in [`module_11/README.md`](module_1
 ├── module_11/
 │   ├── startup_team.py      # Module 11: supervisor routing Architect -> Coder -> FINISH
 │   └── README.md            # Module 11 description
-├── requirements.txt    # Python dependencies for modules 1–8, 10 and 11 (shared)
+├── module_12/
+│   ├── offline_rag.py       # Module 12: local RAG over a private file (Ollama + LanceDB)
+│   ├── private_data.txt     # fictional confidential report used as the knowledge base
+│   └── README.md            # Module 12 description
+├── requirements.txt    # Python dependencies for modules 1–8, 10–12 (shared)
 ├── .env.example        # Environment variables template
 ├── .env                # Your API key (not committed)
 ├── .gitignore          # Git ignore rules
-└── venv/               # Virtual environment for modules 1–8, 10 and 11 (not committed)
+└── venv/               # Virtual environment for modules 1–8, 10–12 (not committed)
 ```
 
-`module_7/.lancedb/`, `module_8/.lancedb/` and `module_9/.lancedb/` are created on the first run and are ignored by Git. `module_9/venv/` is the Python 3.12 environment for module 9 and is ignored by Git too.
+`module_7/.lancedb/`, `module_8/.lancedb/`, `module_9/.lancedb/` and `module_12/.lancedb/` are created on the first run and are ignored by Git. `module_9/venv/` is the Python 3.12 environment for module 9 and is ignored by Git too.
 
 ## Dependencies
 
@@ -250,21 +276,21 @@ Details and a real test run (in Russian) are in [`module_11/README.md`](module_1
 - `python-dotenv` - Load environment variables from .env file
 - `openai` - OpenAI-compatible client, used with OpenRouter in modules 3 and 4
 - `pydantic` - data models; module 4 builds the tool's JSON Schema from one and validates tool arguments
-- `langchain-core` - prompts, output parser and LCEL runnables for modules 5, 8, 9, 10 and 11
+- `langchain-core` - prompts, output parser and LCEL runnables for modules 5, 8, 9, 10, 11 and 12
 - `langchain-openai` - `ChatOpenAI` chat model, used with OpenRouter in modules 5, 6, 8, 9, 10 and 11
 - `langchain` - `create_agent` for the ReAct agent in module 10 (the supported successor of LangGraph's `create_react_agent`)
 - `langgraph` - state graph with conditional edges for the comment moderator in module 6 and the supervisor/worker team in module 11; also the graph runtime under `create_agent` in module 10
 - `wikipedia` - Wikipedia search and summary client for module 10
 - `PyQt6` - cross-platform GUI for module 4 (pinned to 6.9, the last Qt line that runs on macOS 12)
-- `lancedb` - local vector database for modules 7–9 (pinned to 0.25.3, the last release with macOS Intel x86_64 wheels)
-- `langchain-lancedb` - LangChain connector for LanceDB in modules 7–9 (pinned to 0.1.0)
-- `langchain-ollama` - local embeddings through Ollama (`bge-m3`) for modules 7–9
-- `langchain-text-splitters` - recursive text splitter for modules 7 (Python-aware) and 8 (section-aware FAQ chunks)
+- `lancedb` - local vector database for modules 7–9 and 12 (pinned to 0.25.3, the last release with macOS Intel x86_64 wheels)
+- `langchain-lancedb` - LangChain connector for LanceDB in modules 7–9 and 12 (pinned to 0.1.0)
+- `langchain-ollama` - local `bge-m3` embeddings for modules 7–9 and 12, plus the local `ChatOllama` chat model (`llama3.2`) for module 12
+- `langchain-text-splitters` - recursive text splitter for modules 7 (Python-aware), 8 (section-aware FAQ chunks) and 12 (private report chunks)
 - `langchain-classic` - `ContextualCompressionRetriever` for module 9
 - `langchain-community` - `FlashrankRerank` wrapper for module 9 (installed in `module_9/venv`)
 - `flashrank` - local cross-encoder reranker for module 9 (installed in `module_9/venv`)
 - `onnxruntime` - inference runtime used by Flashrank; the Python 3.12 macOS Intel wheel is installed as its dependency in `module_9/venv`
-- `Ollama` (external runtime, not a pip package) - serves the `bge-m3` embedding model locally for modules 7–9; the model is about 1.2 GB and is stored in `~/.ollama/models`
+- `Ollama` (external runtime, not a pip package) - serves the `bge-m3` embedding model locally for modules 7–9 and 12 and the `llama3.2` chat model for module 12; the models are stored in `~/.ollama/models`
 
 ## License
 
