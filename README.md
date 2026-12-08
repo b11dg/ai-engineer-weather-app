@@ -20,6 +20,7 @@ Homework for the AI Engineer course, organized by module.
 | 10 | Research Agent: a ReAct agent that searches Wikipedia, writes a requested text and saves it to a file | [`module_10/`](module_10/README.md) |
 | 11 | Startup Team: a LangGraph supervisor that routes a business idea through an Architect and a Coder | [`module_11/`](module_11/README.md) |
 | 12 | Offline Confidential RAG: a private text file answered by local `bge-m3` embeddings and a local `llama3.2` in Ollama | [`module_12/`](module_12/README.md) |
+| 13 | Fine-Tuning Dataset Builder: 20 persona dialogues validated and converted to `messages` JSONL | [`module_13/`](module_13/README.md) |
 
 Modules 1–6 and 8–11 use free OpenRouter models (`:free` suffix), so no credits are charged. Modules 7 and 12 run fully locally with Ollama and need no API key. Modules 8 and 9 combine local `bge-m3` embeddings in Ollama with a free OpenRouter model, so they need both. All modules share one `.env` in the repo root; modules 1–8, 10–12 use the root `venv` and `requirements.txt`, while module 9 has its own Python 3.12 venv (`module_9/venv`) and `module_9/requirements.txt` because Flashrank needs `onnxruntime`.
 
@@ -215,6 +216,16 @@ Example questions:
 
 Details, the prompt and a real test run (in Russian) are in [`module_12/README.md`](module_12/README.md).
 
+## Module 13: Fine-Tuning Dataset Builder
+
+A small, dependency-free dataset pipeline for supervised fine-tuning. `module_13/raw.json` holds 20 Ukrainian dialogues with one consistent persona: a polite electronics-store consultant. `module_13/dataset_builder.py` reads that file, checks every record for all three roles (`system`, `user`, `assistant`), counts the words in each assistant answer and prints `Warning: Занадто коротка відповідь у рядку X` when an answer has fewer than five words. Problem rows are excluded, and valid rows are written to `module_13/valid_dataset.jsonl` in OpenAI-style `messages` format (`system -> user -> assistant`). The script then re-reads the output to verify the role order and exits non-zero if any issue was found. The first run caught three problems (two too-short answers and one missing assistant reply); after fixing `raw.json`, all 20 rows validate.
+
+```bash
+python3 module_13/dataset_builder.py
+```
+
+Details (in Ukrainian) are in [`module_13/README.md`](module_13/README.md).
+
 ## Project Structure
 
 ```
@@ -261,6 +272,11 @@ Details, the prompt and a real test run (in Russian) are in [`module_12/README.m
 │   ├── offline_rag.py       # Module 12: local RAG over a private file (Ollama + LanceDB)
 │   ├── private_data.txt     # fictional confidential report used as the knowledge base
 │   └── README.md            # Module 12 description
+├── module_13/
+│   ├── raw.json             # Module 13: 20 source dialogues for one persona
+│   ├── dataset_builder.py   # Module 13: validation + conversion to messages JSONL
+│   ├── valid_dataset.jsonl  # Module 13: final validated dataset
+│   └── README.md            # Module 13 description
 ├── requirements.txt    # Python dependencies for modules 1–8, 10–12 (shared)
 ├── .env.example        # Environment variables template
 ├── .env                # Your API key (not committed)
