@@ -16,6 +16,8 @@ PyQt6-Qt6>=6.9,<6.10
 lancedb==0.25.3
 langchain-lancedb==0.1.0
 langchain-ollama
+# Module 12: direct Ollama client for the local LLM/model preflight checks.
+ollama
 langchain-text-splitters
 # Module 9: advanced RAG. It has a dedicated Python 3.12 venv for
 # FlashrankRerank (see module_9/requirements.txt). langchain-classic is
