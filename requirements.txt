@@ -27,3 +27,6 @@ langchain-classic
 # `create_agent` is the new home of LangGraph's `create_react_agent`.
 langchain
 wikipedia
+# Module 14: FastAPI chat server (X-API-Key auth, in-memory history).
+fastapi
+uvicorn

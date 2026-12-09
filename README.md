@@ -21,13 +21,15 @@ Homework for the AI Engineer course, organized by module.
 | 11 | Startup Team: a LangGraph supervisor that routes a business idea through an Architect and a Coder | [`module_11/`](module_11/README.md) |
 | 12 | Offline Confidential RAG: a private text file answered by local `bge-m3` embeddings and a local `llama3.2` in Ollama | [`module_12/`](module_12/README.md) |
 | 13 | Fine-Tuning Dataset Builder: 20 persona dialogues validated and converted to `messages` JSONL | [`module_13/`](module_13/README.md) |
+| 14 | Chat API: FastAPI chat with an LLM, per-user in-memory history and `X-API-Key` protection | [`module_14/`](module_14/README.md) |
 
-Modules 1–6 and 8–11 use free OpenRouter models (`:free` suffix), so no credits are charged. Modules 7 and 12 run fully locally with Ollama and need no API key. Modules 8 and 9 combine local `bge-m3` embeddings in Ollama with a free OpenRouter model, so they need both. All modules share one `.env` in the repo root; modules 1–8, 10–12 use the root `venv` and `requirements.txt`, while module 9 has its own Python 3.12 venv (`module_9/venv`) and `module_9/requirements.txt` because Flashrank needs `onnxruntime`.
+Modules 1–6, 8–11 and 14 use free OpenRouter models (`:free` suffix), so no credits are charged. Modules 7 and 12 run fully locally with Ollama and need no API key. Modules 8 and 9 combine local `bge-m3` embeddings in Ollama with a free OpenRouter model, so they need both. All modules share one `.env` in the repo root; modules 1–8, 10–12 and 14 use the root `venv` and `requirements.txt`, while module 9 has its own Python 3.12 venv (`module_9/venv`) and `module_9/requirements.txt` because Flashrank needs `onnxruntime`.
 
 ## Setup
 
-- Python 3.9+ for modules 1–8; Python 3.11+ for modules 10–12; Python 3.12 for module 9 (Flashrank/`onnxruntime`)
-- OpenRouter API key for modules 1–6 and 8–11 (get one at https://openrouter.ai)
+- Python 3.9+ for modules 1–8; Python 3.11+ for modules 10–12 and 14; Python 3.12 for module 9 (Flashrank/`onnxruntime`)
+- OpenRouter API key for modules 1–6, 8–11 and 14 (get one at https://openrouter.ai)
+- `X-API-Key` value for module 14 (set `API_KEY` in `.env`; defaults to `secret-api-key`)
 - [Ollama](https://ollama.com) with the `bge-m3` model for modules 7–9 and 12, and the `llama3.2` chat model for module 12 (local, no API key)
 
 ```bash
@@ -226,6 +228,29 @@ python3 module_13/dataset_builder.py
 
 Details (in Ukrainian) are in [`module_13/README.md`](module_13/README.md).
 
+## Module 14: FastAPI Chat API
+
+A small HTTP chat backend. `module_14/api_server.py` starts a FastAPI app, keeps conversations in a global `fake_db` dict keyed by `user_id` and calls an OpenRouter model with `ChatOpenAI.invoke()`. `POST /chat` loads the user's previous messages, appends the new one, stores both the message and the answer, and returns `{"response": "..."}`. `GET /history/{user_id}` returns the stored conversation or `404` for an unknown user. Both endpoints require the `X-API-Key` header, checked against the `API_KEY` environment variable (default `secret-api-key`). Swagger UI is available at `/docs`.
+
+```bash
+# from module_14/
+uvicorn api_server:app --reload
+
+# or from the repo root
+uvicorn module_14.api_server:app --reload
+```
+
+```bash
+curl -X POST http://localhost:8000/chat \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: secret-api-key" \
+  -d '{"user_id": "123", "message": "Привіт, як справи?"}'
+
+curl http://localhost:8000/history/123 -H "X-API-Key: secret-api-key"
+```
+
+Details (in Ukrainian) are in [`module_14/README.md`](module_14/README.md).
+
 ## Project Structure
 
 ```
@@ -277,11 +302,14 @@ Details (in Ukrainian) are in [`module_13/README.md`](module_13/README.md).
 │   ├── dataset_builder.py   # Module 13: validation + conversion to messages JSONL
 │   ├── valid_dataset.jsonl  # Module 13: final validated dataset
 │   └── README.md            # Module 13 description
-├── requirements.txt    # Python dependencies for modules 1–8, 10–12 (shared)
+├── module_14/
+│   ├── api_server.py        # Module 14: FastAPI chat API with in-memory history
+│   └── README.md            # Module 14 description
+├── requirements.txt    # Python dependencies for modules 1–8, 10–12 and 14 (shared)
 ├── .env.example        # Environment variables template
 ├── .env                # Your API key (not committed)
 ├── .gitignore          # Git ignore rules
-└── venv/               # Virtual environment for modules 1–8, 10–12 (not committed)
+└── venv/               # Virtual environment for modules 1–8, 10–12 and 14 (not committed)
 ```
 
 `module_7/.lancedb/`, `module_8/.lancedb/`, `module_9/.lancedb/` and `module_12/.lancedb/` are created on the first run and are ignored by Git. `module_9/venv/` is the Python 3.12 environment for module 9 and is ignored by Git too.
@@ -293,7 +321,9 @@ Details (in Ukrainian) are in [`module_13/README.md`](module_13/README.md).
 - `openai` - OpenAI-compatible client, used with OpenRouter in modules 3 and 4
 - `pydantic` - data models; module 4 builds the tool's JSON Schema from one and validates tool arguments
 - `langchain-core` - prompts, output parser and LCEL runnables for modules 5, 8, 9, 10, 11 and 12
-- `langchain-openai` - `ChatOpenAI` chat model, used with OpenRouter in modules 5, 6, 8, 9, 10 and 11
+- `langchain-openai` - `ChatOpenAI` chat model, used with OpenRouter in modules 5, 6, 8, 9, 10, 11 and 14
+- `fastapi` - HTTP API framework for the module 14 chat server, including the `/docs` Swagger UI
+- `uvicorn` - ASGI server that runs the module 14 FastAPI app
 - `langchain` - `create_agent` for the ReAct agent in module 10 (the supported successor of LangGraph's `create_react_agent`)
 - `langgraph` - state graph with conditional edges for the comment moderator in module 6 and the supervisor/worker team in module 11; also the graph runtime under `create_agent` in module 10
 - `wikipedia` - Wikipedia search and summary client for module 10
